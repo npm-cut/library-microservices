@@ -7,7 +7,6 @@ using Microsoft.IdentityModel.Tokens;
 using Biblioteca.Identidad.Dtos;
 using Biblioteca.Identidad.Models;
 using Biblioteca.Identidad.Repositories;
-using Asp.Versioning;
 namespace Biblioteca.Identidad.Controllers
 {
     [ApiController]
