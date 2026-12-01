@@ -1,5 +1,7 @@
 # Library Microservices
 
+[![CI](https://github.com/npm-cut/library-microservices/actions/workflows/ci.yml/badge.svg)](https://github.com/npm-cut/library-microservices/actions/workflows/ci.yml)
+
 A library management system built as **six independent ASP.NET Core APIs** (.NET 10), each with its own SQL Server database, plus a **React web client**. It covers user accounts and roles, a book catalog with stock, loans and returns, reservations for out-of-stock books, late-return fines and user notifications.
 
 The domain language (entities, routes, UI) is Spanish, because the system was designed for a Spanish-speaking library; this README and the code structure are documented in English.
