@@ -1,0 +1,15 @@
+erDiagram
+    ROLES ||--o{ USUARIOS : "tiene"
+    ROLES {
+        int Id PK
+        string Nombre UK
+    }
+    USUARIOS {
+        int Id PK
+        string Nombre
+        string Email UK
+        string PasswordHash
+        int RolId FK
+        bool Activo
+        datetime FechaCreacion
+    }

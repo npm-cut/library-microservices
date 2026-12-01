@@ -1,0 +1,554 @@
+openapi: 3.0.3
+info:
+  title: API de Identidad
+  version: 1.0.0
+  description: 'Registro, inicio de sesión con JWT, usuarios y roles del sistema de biblioteca (API 1
+    de 6).
+
+
+    Contrato diseñado antes de la implementación (diseño primero). La versión de la API va en la URL (/api/v1).
+    Todos los errores usan el formato application/problem+json (RFC 7807). Los cambios se registran en
+    docs/contratos/CHANGELOG.md.'
+servers:
+- url: http://localhost:5001
+  description: Desarrollo local (docker compose)
+tags:
+- name: Auth
+  description: Registro e inicio de sesión
+- name: Usuarios
+  description: Gestión de usuarios
+- name: Roles
+  description: Roles del sistema
+paths:
+  /api/v1/auth/register:
+    post:
+      tags:
+      - Auth
+      operationId: registrarUsuario
+      summary: Registra un usuario nuevo con rol Lector
+      description: El rol Lector se asigna automáticamente (RF-01). La contraseña se guarda con BCrypt.
+        No requiere autenticación.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      security: &id001 []
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/auth/login:
+    post:
+      tags:
+      - Auth
+      operationId: iniciarSesion
+      summary: Inicia sesión y devuelve un token JWT
+      description: Devuelve un token con el rol del usuario (RF-02, RF-05). No requiere autenticación.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      security: *id001
+      responses:
+        '200':
+          description: Sesión iniciada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/usuarios/me:
+    get:
+      tags:
+      - Usuarios
+      operationId: obtenerMiPerfil
+      summary: Obtiene el perfil del usuario autenticado
+      x-roles:
+      - Administrador
+      - Lector
+      description: 'Roles permitidos: cualquier usuario autenticado.'
+      security: &id002
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil del usuario
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/usuarios:
+    get:
+      tags:
+      - Usuarios
+      operationId: listarUsuarios
+      summary: Lista los usuarios
+      x-roles:
+      - Administrador
+      description: 'Roles permitidos: Administrador.'
+      parameters:
+      - name: rolId
+        in: query
+        required: false
+        description: Filtra por rol
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      security: *id002
+      responses:
+        '200':
+          description: Lista de usuarios
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UsuarioResponse'
+          headers:
+            X-Total-Count:
+              $ref: '#/components/headers/XTotalCount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      tags:
+      - Usuarios
+      operationId: crearUsuario
+      summary: Crea un usuario con el rol indicado
+      x-roles:
+      - Administrador
+      description: 'Permite al Administrador crear usuarios con cualquier rol (RF-03, RF-04). Roles permitidos:
+        Administrador.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+      security: *id002
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioResponse'
+          headers:
+            Location:
+              description: URL del recurso creado
+              schema: &id004
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/usuarios/{id}:
+    get:
+      tags:
+      - Usuarios
+      operationId: obtenerUsuario
+      summary: Obtiene un usuario por su identificador
+      x-roles:
+      - Administrador
+      description: 'Roles permitidos: Administrador.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del recurso
+        schema: &id003
+          type: integer
+          format: int32
+      security: *id002
+      responses:
+        '200':
+          description: Usuario encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    put:
+      tags:
+      - Usuarios
+      operationId: actualizarUsuario
+      summary: Actualiza los datos y el rol de un usuario
+      x-roles:
+      - Administrador
+      description: 'Roles permitidos: Administrador.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del recurso
+        schema: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioUpdateRequest'
+      security: *id002
+      responses:
+        '200':
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+      - Usuarios
+      operationId: eliminarUsuario
+      summary: Elimina un usuario
+      x-roles:
+      - Administrador
+      description: 'Roles permitidos: Administrador.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del recurso
+        schema: *id003
+      security: *id002
+      responses:
+        '204':
+          description: Usuario eliminado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/roles:
+    get:
+      tags:
+      - Roles
+      operationId: listarRoles
+      summary: Lista los roles disponibles
+      x-roles:
+      - Administrador
+      description: 'Roles permitidos: Administrador.'
+      security: *id002
+      responses:
+        '200':
+          description: Lista de roles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RolResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT obtenido en la API de Identidad (POST /api/v1/auth/login). Lleva el rol en
+        el claim de rol (Administrador o Lector).
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: Clave compartida entre las APIs para llamadas internas. Se entrega por variable de
+        entorno (Services__Key), nunca en el código ni en el repositorio.
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Número de página, desde 1
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      description: Tamaño de página
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  headers:
+    XTotalCount:
+      description: Total de registros que cumplen el filtro
+      schema: *id003
+  responses:
+    BadRequest:
+      description: 'Datos inválidos: falta un campo, formato incorrecto o regla de validación incumplida.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Unauthorized:
+      description: Falta el token, es inválido o expiró (o la clave de servicio es incorrecta).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: El rol del usuario no tiene permiso para esta operación o el recurso pertenece a otro
+        usuario.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: El recurso solicitado no existe.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Conflict:
+      description: La operación choca con el estado actual (duplicado, regla de negocio o estado inválido).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    ServerError:
+      description: Error interno no controlado. No expone detalles internos.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    ServiceUnavailable:
+      description: Otra API de la que depende esta operación no respondió en 3 segundos.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+  schemas:
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+          description: URI que identifica el tipo de problema
+        title:
+          type: string
+          description: Resumen corto
+        status:
+          type: integer
+          format: int32
+          description: Código HTTP
+        detail:
+          type: string
+          description: Explicación del problema
+        instance:
+          type: string
+          description: Ruta de la petición que falló
+        errors:
+          type: object
+          description: Errores de validación por campo
+          additionalProperties:
+            type: array
+            items: *id004
+      description: Formato de error estándar (RFC 7807)
+      additionalProperties: false
+    RegisterRequest:
+      type: object
+      properties:
+        nombre:
+          type: string
+          maxLength: 100
+          minLength: 1
+          example: Ana Pérez
+        email:
+          type: string
+          maxLength: 150
+          minLength: 1
+          format: email
+          example: ana@correo.cl
+        password:
+          type: string
+          minLength: 6
+          example: clave123
+          description: Mínimo 6 caracteres
+      required:
+      - nombre
+      - email
+      - password
+      additionalProperties: false
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 150
+          minLength: 1
+          format: email
+        password:
+          type: string
+          minLength: 1
+      required:
+      - email
+      - password
+      additionalProperties: false
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          description: JWT firmado (HS256)
+        tipo:
+          type: string
+          example: Bearer
+        expiraEn: &id006
+          type: string
+          format: date-time
+        usuarioId:
+          type: integer
+          format: int32
+        rol:
+          type: string
+          enum:
+          - Administrador
+          - Lector
+      additionalProperties: false
+    UsuarioRequest:
+      type: object
+      properties:
+        nombre:
+          type: string
+          maxLength: 100
+          minLength: 1
+        email:
+          type: string
+          maxLength: 150
+          minLength: 1
+          format: email
+        password:
+          type: string
+          minLength: 6
+        rolId:
+          type: integer
+          format: int32
+          minimum: 1
+          description: 1 = Administrador, 2 = Lector
+      required:
+      - nombre
+      - email
+      - password
+      - rolId
+      additionalProperties: false
+    UsuarioUpdateRequest:
+      type: object
+      properties:
+        nombre:
+          type: string
+          maxLength: 100
+          minLength: 1
+        email:
+          type: string
+          maxLength: 150
+          minLength: 1
+          format: email
+        rolId:
+          type: integer
+          format: int32
+          minimum: 1
+        activo: &id005
+          type: boolean
+      required:
+      - nombre
+      - email
+      - rolId
+      - activo
+      additionalProperties: false
+    UsuarioResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int32
+        nombre: *id004
+        email:
+          type: string
+          format: email
+        rolId:
+          type: integer
+          format: int32
+        rol:
+          type: string
+          enum:
+          - Administrador
+          - Lector
+        activo: *id005
+        fechaCreacion: *id006
+      additionalProperties: false
+    RolResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int32
+        nombre:
+          type: string
+          enum:
+          - Administrador
+          - Lector
+      additionalProperties: false

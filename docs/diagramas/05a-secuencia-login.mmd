@@ -1,0 +1,20 @@
+sequenceDiagram
+    actor L as Lector
+    participant W as Cliente web
+    participant I as API Identidad
+    participant D as IdentidadDB
+    L->>W: Ingresa correo y contraseña
+    W->>I: POST /api/v1/auth/login
+    I->>D: Busca el usuario por correo
+    D-->>I: Usuario con su rol
+    alt Credenciales válidas
+        I->>I: Verifica la contraseña (BCrypt)
+        I->>I: Genera el token JWT con el rol
+        I-->>W: 200 token, expiración y rol
+        W->>W: Guarda el token de la sesión
+        W-->>L: Muestra la vista según el rol
+    else Credenciales inválidas
+        I-->>W: 401 problema (ProblemDetails)
+        W-->>L: Muestra el mensaje de error
+    end
+    Note over W,I: Las siguientes peticiones llevan Authorization: Bearer token

@@ -1,0 +1,10 @@
+erDiagram
+    PRESTAMOS {
+        int Id PK
+        int UsuarioId "referencia logica a Identidad"
+        int LibroId "referencia logica a Catalogo"
+        date FechaPrestamo
+        date FechaVencimiento
+        date FechaDevolucion "nulo si sigue activo"
+        string Estado "Activo o Devuelto"
+    }

@@ -1,0 +1,9 @@
+erDiagram
+    AVISOS {
+        int Id PK
+        int UsuarioId "referencia logica a Identidad"
+        string Tipo "PorVencer, MultaRegistrada o ReservaDisponible"
+        string Mensaje
+        bool Leido
+        datetime FechaCreacion
+    }

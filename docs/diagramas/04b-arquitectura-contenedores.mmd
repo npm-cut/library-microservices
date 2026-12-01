@@ -1,0 +1,45 @@
+flowchart TB
+    Lector(["Lector"])
+    Admin(["Administrador"])
+    Web["Cliente web<br/>React"]
+    Lector --> Web
+    Admin --> Web
+
+    subgraph SIS["Sistema de Biblioteca (docker compose)"]
+        ID["API Identidad<br/>ASP.NET Core :5001"]
+        CAT["API Catálogo<br/>ASP.NET Core :5002"]
+        PRE["API Préstamos<br/>ASP.NET Core :5003"]
+        RES["API Reservas<br/>ASP.NET Core :5004"]
+        MUL["API Multas<br/>ASP.NET Core :5005"]
+        NOT["API Notificaciones<br/>ASP.NET Core :5006"]
+        DB1[("IdentidadDB")]
+        DB2[("CatalogoDB")]
+        DB3[("PrestamosDB")]
+        DB4[("ReservasDB")]
+        DB5[("MultasDB")]
+        DB6[("NotificacionesDB")]
+    end
+    OL[["Open Library<br/>(externa)"]]
+
+    Web -->|"HTTPS + JWT"| ID
+    Web -->|"HTTPS + JWT"| CAT
+    Web -->|"HTTPS + JWT"| PRE
+    Web -->|"HTTPS + JWT"| RES
+    Web -->|"HTTPS + JWT"| MUL
+    Web -->|"HTTPS + JWT"| NOT
+
+    ID --- DB1
+    CAT --- DB2
+    PRE --- DB3
+    RES --- DB4
+    MUL --- DB5
+    NOT --- DB6
+
+    PRE -->|"stock y disponibilidad"| CAT
+    PRE -->|"sanciones y multa por atraso"| MUL
+    PRE -->|"libro devuelto"| RES
+    RES -->|"existencia y stock del libro"| CAT
+    RES -->|"aviso de reserva"| NOT
+    MUL -->|"aviso de multa"| NOT
+    NOT -->|"préstamos por vencer"| PRE
+    CAT -->|"datos por ISBN"| OL

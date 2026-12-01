@@ -1,0 +1,9 @@
+erDiagram
+    RESERVAS {
+        int Id PK
+        int UsuarioId "referencia logica a Identidad"
+        int LibroId "referencia logica a Catalogo"
+        datetime FechaReserva
+        datetime FechaExpiracion "se fija al pasar a Disponible"
+        string Estado "Pendiente, Disponible, Retirada, Cancelada o Expirada"
+    }

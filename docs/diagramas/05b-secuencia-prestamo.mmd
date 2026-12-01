@@ -1,0 +1,39 @@
+sequenceDiagram
+    actor L as Lector
+    participant W as Cliente web
+    participant P as API Préstamos
+    participant M as API Multas
+    participant C as API Catálogo
+    participant D as PrestamosDB
+    L->>W: Solicita un libro
+    W->>P: POST /api/v1/prestamos (libroId, Bearer)
+    P->>P: Valida el JWT y el rol Lector
+    P->>D: Cuenta préstamos activos y vencidos del Lector
+    alt Tiene 3 activos o un préstamo vencido
+        P-->>W: 409 límite alcanzado o suspensión
+    else Puede pedir prestado
+        P->>M: GET sanciones pendientes (clave de servicio, 3 s)
+        alt Multas no responde
+            M--xP: Tiempo agotado
+            P->>P: Continúa con una advertencia (RNF-05)
+        else Multas responde
+            M-->>P: tienePendientes
+        end
+        alt Tiene multas pendientes
+            P-->>W: 409 multas pendientes
+        else Sin multas pendientes
+            P->>C: POST descuento de stock (clave de servicio, 3 s)
+            alt Sin stock
+                C-->>P: 409 sin stock
+                P-->>W: 409 sin stock, puede reservar
+            else Catálogo no responde
+                C--xP: Tiempo agotado
+                P-->>W: 503 servicio no disponible
+            else Stock descontado
+                C-->>P: 200 stock restante
+                P->>D: Inserta el préstamo (vence en 14 días)
+                P-->>W: 201 préstamo creado
+                W-->>L: Confirma el préstamo y la fecha de entrega
+            end
+        end
+    end

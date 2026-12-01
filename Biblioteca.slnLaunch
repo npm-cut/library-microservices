@@ -1,0 +1,13 @@
+[
+  {
+    "Name": "Todas las APIs",
+    "Projects": [
+      { "Path": "services\\identidad\\Biblioteca.Identidad\\Biblioteca.Identidad.csproj", "Action": "Start", "DebugTarget": "http" },
+      { "Path": "services\\catalogo\\Biblioteca.Catalogo\\Biblioteca.Catalogo.csproj", "Action": "Start", "DebugTarget": "http" },
+      { "Path": "services\\prestamos\\Biblioteca.Prestamos\\Biblioteca.Prestamos.csproj", "Action": "Start", "DebugTarget": "http" },
+      { "Path": "services\\reservas\\Biblioteca.Reservas\\Biblioteca.Reservas.csproj", "Action": "Start", "DebugTarget": "http" },
+      { "Path": "services\\multas\\Biblioteca.Multas\\Biblioteca.Multas.csproj", "Action": "Start", "DebugTarget": "http" },
+      { "Path": "services\\notificaciones\\Biblioteca.Notificaciones\\Biblioteca.Notificaciones.csproj", "Action": "Start", "DebugTarget": "http" }
+    ]
+  }
+]

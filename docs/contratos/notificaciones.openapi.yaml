@@ -1,0 +1,377 @@
+openapi: 3.0.3
+info:
+  title: API de Notificaciones
+  version: 1.0.0
+  description: 'Avisos de vencimiento, multas y reservas, y la bandeja de avisos del usuario (API 6 de
+    6).
+
+
+    Contrato diseñado antes de la implementación (diseño primero). La versión de la API va en la URL (/api/v1).
+    Todos los errores usan el formato application/problem+json (RFC 7807). Los cambios se registran en
+    docs/contratos/CHANGELOG.md.'
+servers:
+- url: http://localhost:5006
+  description: Desarrollo local (docker compose)
+tags:
+- name: Avisos
+  description: Bandeja de avisos del usuario
+- name: Interno
+  description: Operaciones para otras APIs y el planificador
+paths:
+  /api/v1/avisos/mios:
+    get:
+      tags:
+      - Avisos
+      operationId: listarMisAvisos
+      summary: Lista los avisos del usuario autenticado
+      x-roles:
+      - Administrador
+      - Lector
+      description: 'Bandeja de avisos (RF-29). Roles permitidos: cualquier usuario autenticado.'
+      parameters:
+      - name: soloNoLeidos
+        in: query
+        required: false
+        description: Solo avisos sin leer
+        schema: &id005
+          type: boolean
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      security: &id001
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Avisos del usuario
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AvisoResponse'
+          headers:
+            X-Total-Count:
+              $ref: '#/components/headers/XTotalCount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/avisos/{id}:
+    get:
+      tags:
+      - Avisos
+      operationId: obtenerAviso
+      summary: Obtiene un aviso por su identificador
+      x-roles:
+      - Administrador
+      - Lector
+      description: 'Solo el dueño del aviso puede verlo. Roles permitidos: cualquier usuario autenticado.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del recurso
+        schema: &id002
+          type: integer
+          format: int32
+      security: *id001
+      responses:
+        '200':
+          description: Aviso encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvisoResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    delete:
+      tags:
+      - Avisos
+      operationId: eliminarAviso
+      summary: Elimina un aviso de la bandeja
+      x-roles:
+      - Administrador
+      - Lector
+      description: 'Solo el dueño del aviso puede eliminarlo. Roles permitidos: cualquier usuario autenticado.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del recurso
+        schema: *id002
+      security: *id001
+      responses:
+        '204':
+          description: Aviso eliminado
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/avisos/{id}/leido:
+    patch:
+      tags:
+      - Avisos
+      operationId: marcarAvisoLeido
+      summary: Marca un aviso como leído
+      x-roles:
+      - Administrador
+      - Lector
+      description: 'Cubre RF-31. Roles permitidos: cualquier usuario autenticado.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del recurso
+        schema: *id002
+      security: *id001
+      responses:
+        '200':
+          description: Aviso marcado como leído
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvisoResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/internal/avisos:
+    post:
+      tags:
+      - Interno
+      operationId: crearAviso
+      summary: Crea un aviso para un usuario
+      description: 'La usan Reservas (reserva disponible) y Multas (multa registrada) (RF-30). Endpoint
+        interno: solo para otras APIs del sistema, con la cabecera X-Service-Key. El cliente web no debe
+        usarlo.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrearAvisoRequest'
+      security: &id003
+      - serviceKey: []
+      responses:
+        '201':
+          description: Aviso creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvisoResponse'
+          headers:
+            Location:
+              description: URL del recurso creado
+              schema: &id004
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/internal/avisos/generacion-vencimientos:
+    post:
+      tags:
+      - Interno
+      operationId: generarAvisosDeVencimiento
+      summary: Genera los avisos de préstamos próximos a vencer
+      description: 'La invoca el Planificador de tareas una vez al día. Consulta a Préstamos los préstamos
+        por vencer con tiempo de espera de 3 segundos y responde 503 si Préstamos no responde (RF-28).
+        No duplica avisos ya creados. Endpoint interno: solo para otras APIs del sistema, con la cabecera
+        X-Service-Key. El cliente web no debe usarlo.'
+      parameters:
+      - name: dias
+        in: query
+        required: false
+        description: Días de anticipación
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 14
+          default: 2
+      security: *id003
+      responses:
+        '200':
+          description: Avisos generados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneracionVencimientosResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT obtenido en la API de Identidad (POST /api/v1/auth/login). Lleva el rol en
+        el claim de rol (Administrador o Lector).
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: Clave compartida entre las APIs para llamadas internas. Se entrega por variable de
+        entorno (Services__Key), nunca en el código ni en el repositorio.
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Número de página, desde 1
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      description: Tamaño de página
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  headers:
+    XTotalCount:
+      description: Total de registros que cumplen el filtro
+      schema: *id002
+  responses:
+    BadRequest:
+      description: 'Datos inválidos: falta un campo, formato incorrecto o regla de validación incumplida.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Unauthorized:
+      description: Falta el token, es inválido o expiró (o la clave de servicio es incorrecta).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: El rol del usuario no tiene permiso para esta operación o el recurso pertenece a otro
+        usuario.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: El recurso solicitado no existe.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Conflict:
+      description: La operación choca con el estado actual (duplicado, regla de negocio o estado inválido).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    ServerError:
+      description: Error interno no controlado. No expone detalles internos.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    ServiceUnavailable:
+      description: Otra API de la que depende esta operación no respondió en 3 segundos.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+  schemas:
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+          description: URI que identifica el tipo de problema
+        title:
+          type: string
+          description: Resumen corto
+        status:
+          type: integer
+          format: int32
+          description: Código HTTP
+        detail:
+          type: string
+          description: Explicación del problema
+        instance:
+          type: string
+          description: Ruta de la petición que falló
+        errors:
+          type: object
+          description: Errores de validación por campo
+          additionalProperties:
+            type: array
+            items: *id004
+      description: Formato de error estándar (RFC 7807)
+      additionalProperties: false
+    AvisoResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int32
+        usuarioId:
+          type: integer
+          format: int32
+        tipo: &id006
+          type: string
+          enum:
+          - PorVencer
+          - MultaRegistrada
+          - ReservaDisponible
+        mensaje: *id004
+        leido: *id005
+        fechaCreacion:
+          type: string
+          format: date-time
+      additionalProperties: false
+    CrearAvisoRequest:
+      type: object
+      properties:
+        usuarioId:
+          type: integer
+          format: int32
+          minimum: 1
+        tipo: *id006
+        mensaje:
+          type: string
+          maxLength: 250
+          minLength: 1
+      required:
+      - usuarioId
+      - tipo
+      - mensaje
+      additionalProperties: false
+    GeneracionVencimientosResponse:
+      type: object
+      properties:
+        avisosCreados:
+          type: integer
+          format: int32
+        advertencias:
+          type: array
+          items: *id004
+      additionalProperties: false

@@ -1,0 +1,20 @@
+erDiagram
+    AUTORES ||--o{ LIBROS : "escribe"
+    CATEGORIAS ||--o{ LIBROS : "clasifica"
+    AUTORES {
+        int Id PK
+        string Nombre
+    }
+    CATEGORIAS {
+        int Id PK
+        string Nombre UK
+    }
+    LIBROS {
+        int Id PK
+        string Titulo
+        string Isbn UK
+        int AnioPublicacion
+        int Stock
+        int AutorId FK
+        int CategoriaId FK
+    }

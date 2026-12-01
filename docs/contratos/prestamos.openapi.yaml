@@ -1,0 +1,450 @@
+openapi: 3.0.3
+info:
+  title: API de Préstamos
+  version: 1.0.0
+  description: 'Préstamos y devoluciones de libros, con reglas de límite, suspensión y multas pendientes
+    (API 3 de 6).
+
+
+    Contrato diseñado antes de la implementación (diseño primero). La versión de la API va en la URL (/api/v1).
+    Todos los errores usan el formato application/problem+json (RFC 7807). Los cambios se registran en
+    docs/contratos/CHANGELOG.md.'
+servers:
+- url: http://localhost:5003
+  description: Desarrollo local (docker compose)
+tags:
+- name: Préstamos
+  description: Solicitud, consulta y devolución
+- name: Interno
+  description: Operaciones para otras APIs
+paths:
+  /api/v1/prestamos:
+    post:
+      tags:
+      - Préstamos
+      operationId: solicitarPrestamo
+      summary: El Lector solicita un préstamo
+      x-roles:
+      - Lector
+      description: 'Valida el máximo de 3 préstamos activos, que no tenga préstamos vencidos (suspensión),
+        que no tenga multas pendientes y que haya stock. Responde 409 en cualquiera de esos casos (RF-13,
+        RF-14, RF-18, RF-19) y 503 si Catálogo no responde en 3 segundos. Si Multas no responde, el préstamo
+        se crea con una advertencia (RNF-05). El plazo es de 14 días. Roles permitidos: Lector.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrestamoRequest'
+      security: &id001
+      - bearerAuth: []
+      responses:
+        '201':
+          description: Préstamo creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrestamoCreadoResponse'
+          headers:
+            Location:
+              description: URL del recurso creado
+              schema: &id006
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    get:
+      tags:
+      - Préstamos
+      operationId: listarPrestamos
+      summary: Lista todos los préstamos
+      x-roles:
+      - Administrador
+      description: 'Roles permitidos: Administrador.'
+      parameters:
+      - name: estado
+        in: query
+        required: false
+        description: Filtra por estado
+        schema: &id002
+          type: string
+          enum:
+          - Activo
+          - Devuelto
+      - name: usuarioId
+        in: query
+        required: false
+        description: Filtra por usuario
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      - name: soloVencidos
+        in: query
+        required: false
+        description: Solo préstamos vencidos
+        schema: &id008
+          type: boolean
+      - &id003
+        $ref: '#/components/parameters/Page'
+      - &id004
+        $ref: '#/components/parameters/PageSize'
+      security: *id001
+      responses:
+        '200':
+          description: Lista de préstamos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PrestamoResponse'
+          headers:
+            X-Total-Count:
+              $ref: '#/components/headers/XTotalCount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/prestamos/mis:
+    get:
+      tags:
+      - Préstamos
+      operationId: listarMisPrestamos
+      summary: Lista los préstamos del Lector autenticado
+      x-roles:
+      - Lector
+      description: 'Cubre RF-16. Roles permitidos: Lector.'
+      parameters:
+      - name: estado
+        in: query
+        required: false
+        description: Filtra por estado
+        schema: *id002
+      - *id003
+      - *id004
+      security: *id001
+      responses:
+        '200':
+          description: Préstamos del Lector
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PrestamoResponse'
+          headers:
+            X-Total-Count:
+              $ref: '#/components/headers/XTotalCount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/prestamos/{id}:
+    get:
+      tags:
+      - Préstamos
+      operationId: obtenerPrestamo
+      summary: Obtiene un préstamo por su identificador
+      x-roles:
+      - Administrador
+      - Lector
+      description: 'Un Lector solo puede ver sus propios préstamos; si consulta el de otro usuario recibe
+        403. Roles permitidos: cualquier usuario autenticado.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del recurso
+        schema: &id005
+          type: integer
+          format: int32
+      security: *id001
+      responses:
+        '200':
+          description: Préstamo encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrestamoResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/prestamos/{id}/devolucion:
+    post:
+      tags:
+      - Préstamos
+      operationId: registrarDevolucion
+      summary: El Administrador registra la devolución
+      x-roles:
+      - Administrador
+      description: 'Marca el préstamo como devuelto, repone el stock en Catálogo, aplica la sanción por
+        atraso en Multas y activa la primera reserva pendiente en Reservas (RF-15, RF-17). Responde 409
+        si el préstamo ya fue devuelto y 503 si Catálogo no responde. Si Multas o Reservas no responden,
+        la devolución igual se registra y la respuesta trae una advertencia. Roles permitidos: Administrador.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identificador del recurso
+        schema: *id005
+      security: *id001
+      responses:
+        '200':
+          description: Devolución registrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DevolucionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/v1/internal/prestamos/por-vencer:
+    get:
+      tags:
+      - Interno
+      operationId: listarPrestamosPorVencer
+      summary: Lista los préstamos activos próximos a vencer
+      description: 'La usa Notificaciones para generar los avisos de vencimiento. Endpoint interno: solo
+        para otras APIs del sistema, con la cabecera X-Service-Key. El cliente web no debe usarlo.'
+      parameters:
+      - name: dias
+        in: query
+        required: false
+        description: Días de anticipación
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 14
+          default: 2
+      security:
+      - serviceKey: []
+      responses:
+        '200':
+          description: Préstamos por vencer
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PrestamoPorVencerResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token JWT obtenido en la API de Identidad (POST /api/v1/auth/login). Lleva el rol en
+        el claim de rol (Administrador o Lector).
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Service-Key
+      description: Clave compartida entre las APIs para llamadas internas. Se entrega por variable de
+        entorno (Services__Key), nunca en el código ni en el repositorio.
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Número de página, desde 1
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      description: Tamaño de página
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+  headers:
+    XTotalCount:
+      description: Total de registros que cumplen el filtro
+      schema: *id005
+  responses:
+    BadRequest:
+      description: 'Datos inválidos: falta un campo, formato incorrecto o regla de validación incumplida.'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Unauthorized:
+      description: Falta el token, es inválido o expiró (o la clave de servicio es incorrecta).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: El rol del usuario no tiene permiso para esta operación o el recurso pertenece a otro
+        usuario.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: El recurso solicitado no existe.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Conflict:
+      description: La operación choca con el estado actual (duplicado, regla de negocio o estado inválido).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    ServerError:
+      description: Error interno no controlado. No expone detalles internos.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    ServiceUnavailable:
+      description: Otra API de la que depende esta operación no respondió en 3 segundos.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+  schemas:
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+          description: URI que identifica el tipo de problema
+        title:
+          type: string
+          description: Resumen corto
+        status:
+          type: integer
+          format: int32
+          description: Código HTTP
+        detail:
+          type: string
+          description: Explicación del problema
+        instance:
+          type: string
+          description: Ruta de la petición que falló
+        errors:
+          type: object
+          description: Errores de validación por campo
+          additionalProperties:
+            type: array
+            items: *id006
+      description: Formato de error estándar (RFC 7807)
+      additionalProperties: false
+    PrestamoRequest:
+      type: object
+      properties:
+        libroId:
+          type: integer
+          format: int32
+          minimum: 1
+      required:
+      - libroId
+      additionalProperties: false
+    PrestamoResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int32
+        usuarioId:
+          type: integer
+          format: int32
+        libroId:
+          type: integer
+          format: int32
+        fechaPrestamo: &id007
+          type: string
+          format: date
+        fechaVencimiento: *id007
+        fechaDevolucion:
+          type: string
+          format: date
+          nullable: true
+        estado: *id002
+        vencido: *id008
+        diasDeAtraso:
+          type: integer
+          format: int32
+      additionalProperties: false
+    PrestamoCreadoResponse:
+      type: object
+      properties:
+        prestamo:
+          $ref: '#/components/schemas/PrestamoResponse'
+        advertencias:
+          type: array
+          items: *id006
+          description: Avisos cuando una API de apoyo no respondió, por ejemplo Multas
+      additionalProperties: false
+    DevolucionResponse:
+      type: object
+      properties:
+        prestamo:
+          $ref: '#/components/schemas/PrestamoResponse'
+        diasDeAtraso:
+          type: integer
+          format: int32
+        multaGenerada: *id008
+        reservaActivada: *id008
+        advertencias:
+          type: array
+          items: *id006
+      additionalProperties: false
+    PrestamoPorVencerResponse:
+      type: object
+      properties:
+        prestamoId:
+          type: integer
+          format: int32
+        usuarioId:
+          type: integer
+          format: int32
+        libroId:
+          type: integer
+          format: int32
+        fechaVencimiento: *id007
+        diasRestantes:
+          type: integer
+          format: int32
+      additionalProperties: false

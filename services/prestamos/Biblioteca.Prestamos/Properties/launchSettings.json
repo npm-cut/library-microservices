@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "http": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://localhost:5003",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ConnectionStrings__MiConexion": "Server=.\\SQLEXPRESS;Database=PrestamosDB;Trusted_Connection=True;TrustServerCertificate=True",
+        "Jwt__Issuer": "BibliotecaIdentidad",
+        "Jwt__Audience": "BibliotecaApis"
+      }
+    }
+  }
+}

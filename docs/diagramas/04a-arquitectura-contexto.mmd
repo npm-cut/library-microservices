@@ -1,0 +1,8 @@
+flowchart LR
+    Lector(["Lector<br/>consulta el catálogo, pide préstamos y reservas"])
+    Admin(["Administrador<br/>gestiona catálogo, usuarios y devoluciones"])
+    SIS["Sistema de Biblioteca<br/>cliente web y seis APIs"]
+    OL[["Open Library<br/>API pública de libros (externa)"]]
+    Lector -->|"usa por navegador"| SIS
+    Admin -->|"usa por navegador"| SIS
+    SIS -->|"consulta datos por ISBN"| OL

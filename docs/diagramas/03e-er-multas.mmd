@@ -1,0 +1,17 @@
+erDiagram
+    MULTAS {
+        int Id PK
+        int PrestamoId UK "referencia logica a Prestamos"
+        int UsuarioId "referencia logica a Identidad"
+        int DiasAtraso
+        decimal MontoDiario
+        decimal Monto
+        string Estado "Pendiente, Pagada o Anulada"
+        string MotivoAnulacion "obligatorio al anular"
+        datetime FechaCreacion
+    }
+    CONFIGURACION_MULTA {
+        int Id PK
+        bool MultaActiva
+        decimal MontoDiario
+    }

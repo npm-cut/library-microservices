@@ -1,0 +1,140 @@
+name: biblioteca
+
+x-api-env: &api-env
+  Jwt__Key: ${JWT_KEY}
+  Jwt__Issuer: BibliotecaIdentidad
+  Jwt__Audience: BibliotecaApis
+  Services__Key: ${SERVICE_KEY}
+  Services__CatalogoUrl: http://catalogo:5002
+  Services__PrestamosUrl: http://prestamos:5003
+  Services__ReservasUrl: http://reservas:5004
+  Services__MultasUrl: http://multas:5005
+  Services__NotificacionesUrl: http://notificaciones:5006
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD}
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqldata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  migrar:
+    profiles: ["migrar"]
+    image: mcr.microsoft.com/dotnet/sdk:10.0
+    environment:
+      <<: *api-env
+      SA_PASSWORD: ${SA_PASSWORD}
+    volumes:
+      - ./services:/src/services:ro
+      - ./scripts/migrar-docker.sh:/migrar.sh:ro
+    command: bash /migrar.sh
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+  identidad:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: identidad
+        PROJECT: Biblioteca.Identidad
+    environment:
+      <<: *api-env
+      ASPNETCORE_URLS: http://+:5001
+      ConnectionStrings__MiConexion: Server=sqlserver;Database=IdentidadDB;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
+    ports:
+      - "5001:5001"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+  catalogo:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: catalogo
+        PROJECT: Biblioteca.Catalogo
+    environment:
+      <<: *api-env
+      ASPNETCORE_URLS: http://+:5002
+      ConnectionStrings__MiConexion: Server=sqlserver;Database=CatalogoDB;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
+    ports:
+      - "5002:5002"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+  prestamos:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: prestamos
+        PROJECT: Biblioteca.Prestamos
+    environment:
+      <<: *api-env
+      ASPNETCORE_URLS: http://+:5003
+      ConnectionStrings__MiConexion: Server=sqlserver;Database=PrestamosDB;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
+    ports:
+      - "5003:5003"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+  reservas:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: reservas
+        PROJECT: Biblioteca.Reservas
+    environment:
+      <<: *api-env
+      ASPNETCORE_URLS: http://+:5004
+      ConnectionStrings__MiConexion: Server=sqlserver;Database=ReservasDB;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
+    ports:
+      - "5004:5004"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+  multas:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: multas
+        PROJECT: Biblioteca.Multas
+    environment:
+      <<: *api-env
+      ASPNETCORE_URLS: http://+:5005
+      ConnectionStrings__MiConexion: Server=sqlserver;Database=MultasDB;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
+    ports:
+      - "5005:5005"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+  notificaciones:
+    build:
+      context: .
+      dockerfile: services/Dockerfile
+      args:
+        SERVICE: notificaciones
+        PROJECT: Biblioteca.Notificaciones
+    environment:
+      <<: *api-env
+      ASPNETCORE_URLS: http://+:5006
+      ConnectionStrings__MiConexion: Server=sqlserver;Database=NotificacionesDB;User Id=sa;Password=${SA_PASSWORD};TrustServerCertificate=True
+    ports:
+      - "5006:5006"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+volumes:
+  sqldata:

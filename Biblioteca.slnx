@@ -1,0 +1,25 @@
+<Solution>
+  <Folder Name="/services/" />
+  <Folder Name="/services/catalogo/">
+    <Project Path="services/catalogo/Biblioteca.Catalogo/Biblioteca.Catalogo.csproj" />
+  </Folder>
+  <Folder Name="/services/identidad/">
+    <Project Path="services/identidad/Biblioteca.Identidad/Biblioteca.Identidad.csproj" />
+  </Folder>
+  <Folder Name="/services/multas/">
+    <Project Path="services/multas/Biblioteca.Multas/Biblioteca.Multas.csproj" />
+  </Folder>
+  <Folder Name="/services/notificaciones/">
+    <Project Path="services/notificaciones/Biblioteca.Notificaciones/Biblioteca.Notificaciones.csproj" />
+  </Folder>
+  <Folder Name="/services/prestamos/">
+    <Project Path="services/prestamos/Biblioteca.Prestamos/Biblioteca.Prestamos.csproj" />
+  </Folder>
+  <Folder Name="/services/reservas/">
+    <Project Path="services/reservas/Biblioteca.Reservas/Biblioteca.Reservas.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Multas.Tests/Multas.Tests.csproj" />
+    <Project Path="tests/Prestamos.Tests/Prestamos.Tests.csproj" />
+  </Folder>
+</Solution>

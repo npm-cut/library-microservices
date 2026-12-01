@@ -1,0 +1,34 @@
+sequenceDiagram
+    actor A as Administrador
+    participant W as Cliente web
+    participant P as API Préstamos
+    participant C as API Catálogo
+    participant M as API Multas
+    participant R as API Reservas
+    participant N as API Notificaciones
+    A->>W: Registra la devolución
+    W->>P: POST /api/v1/prestamos/{id}/devolucion (Bearer)
+    P->>P: Valida el JWT y el rol Administrador
+    P->>P: Marca el préstamo como devuelto y calcula los días de atraso
+    P->>C: POST reposición de stock (clave de servicio, 3 s)
+    C-->>P: 200 stock actualizado
+    opt Hay días de atraso
+        P->>M: POST /internal/multas (prestamoId, usuarioId, días)
+        M->>M: Lee la configuración de multa
+        alt Multa activada
+            M->>M: Crea la multa Pendiente (días x monto diario)
+            M->>N: POST aviso de multa registrada
+        else Multa desactivada
+            M->>M: No crea multa, solo rigió la suspensión
+        end
+        M-->>P: 201 con la multa o 204 sin multa
+    end
+    P->>R: POST libro devuelto (clave de servicio, 3 s)
+    R->>R: Pasa a Disponible la primera reserva Pendiente (48 h)
+    opt Había una reserva pendiente
+        R->>N: POST aviso de reserva disponible
+    end
+    R-->>P: 200 con la reserva o 204 sin reservas
+    P-->>W: 200 devolución, multa, reserva y advertencias
+    W-->>A: Muestra el resultado de la devolución
+    Note over P,R: Si Multas o Reservas no responden, la devolución se registra igual y la respuesta trae una advertencia
